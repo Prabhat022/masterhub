@@ -1,0 +1,141 @@
+<div class="page-header">
+  <div>
+    <h1>Approvals</h1>
+    <p class="muted">
+      @if (isReviewer()) {
+        Records analysts have sent for review.
+      } @else {
+        Follow the records you sent for review.
+      }
+    </p>
+  </div>
+</div>
+
+<div class="toolbar">
+  <div class="chips" role="tablist" aria-label="Approval status">
+    @for (tab of tabs; track tab.value) {
+      <button
+        type="button"
+        role="tab"
+        class="chip"
+        [class.active]="status() === tab.value"
+        [attr.aria-selected]="status() === tab.value"
+        (click)="setStatus(tab.value)"
+      >
+        {{ tab.label }}
+      </button>
+    }
+  </div>
+  @if (canSubmit()) {
+    <label class="toggle">
+      <input type="checkbox" [checked]="mine()" (change)="toggleMine()" />
+      Only what I submitted
+    </label>
+  }
+  <span class="spacer"></span>
+  @if (rangeText()) {
+    <span class="muted small">{{ rangeText() }}</span>
+  }
+</div>
+
+@if (error(); as message) {
+  <div class="banner banner-danger" role="alert">{{ message }}</div>
+}
+
+<div class="card table-card" [class.is-loading]="loading()">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Record</th>
+        <th>Type</th>
+        <th>Submitted by</th>
+        <th>Submitted</th>
+        <th>Status</th>
+        <th>Decision</th>
+        @if (isReviewer()) {
+          <th class="actions-col"><span class="visually-hidden">Actions</span></th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (a of page()?.rows ?? []; track a.id) {
+        <tr>
+          <td>
+            <a [routerLink]="recordLink(a)" class="record-link">
+              <strong>{{ a.recordCode }}</strong>
+              <span class="muted">{{ a.recordName }}</span>
+            </a>
+          </td>
+          <td>{{ entityLabels[a.entityType] }}</td>
+          <td>{{ a.submittedBy.name }}</td>
+          <td class="nowrap">{{ a.submittedAt | date: 'medium' }}</td>
+          <td><app-status-badge [status]="a.status" /></td>
+          <td class="decision-col">
+            @if (a.decidedBy) {
+              <div>{{ a.decidedBy.name }}</div>
+              <div class="muted small nowrap">{{ a.decidedAt | date: 'medium' }}</div>
+              @if (a.comment) {
+                <div class="muted small comment">“{{ a.comment }}”</div>
+              }
+            } @else {
+              <span class="muted">—</span>
+            }
+          </td>
+          @if (isReviewer()) {
+            <td class="actions-col">
+              @if (a.status === 'PENDING') {
+                <button type="button" class="btn btn-success btn-sm" (click)="ask(a, 'APPROVE')">Approve</button>
+                <button type="button" class="btn btn-danger-outline btn-sm" (click)="ask(a, 'REJECT')">Reject</button>
+              }
+            </td>
+          }
+        </tr>
+      } @empty {
+        <tr>
+          <td [attr.colspan]="isReviewer() ? 7 : 6" class="empty-row">
+            @if (loading()) {
+              Loading…
+            } @else if (status() === 'PENDING') {
+              Nothing is waiting for review.
+            } @else {
+              No requests here yet.
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+@if ((page()?.total ?? 0) > pageSize) {
+  <div class="pager">
+    <button type="button" class="btn btn-ghost" [disabled]="offset() === 0" (click)="move(-1)">← Previous</button>
+    <button
+      type="button"
+      class="btn btn-ghost"
+      [disabled]="offset() + pageSize >= (page()?.total ?? 0)"
+      (click)="move(1)"
+    >
+      Next →
+    </button>
+  </div>
+}
+
+@if (decision(); as d) {
+  <app-decision-dialog
+    [heading]="(d.action === 'APPROVE' ? 'Approve ' : 'Reject ') + d.approval.recordCode"
+    [message]="
+      d.action === 'APPROVE'
+        ? 'It becomes the approved version and ' + d.approval.submittedBy.name + ' is notified.'
+        : 'It goes back to ' + d.approval.submittedBy.name + ' with your reason.'
+    "
+    [confirmLabel]="d.action === 'APPROVE' ? 'Approve' : 'Reject'"
+    [tone]="d.action === 'APPROVE' ? 'success' : 'danger'"
+    [commentLabel]="d.action === 'APPROVE' ? 'Comment (optional)' : 'Reason'"
+    [commentRequired]="d.action === 'REJECT'"
+    [busy]="deciding()"
+    [error]="decisionError()"
+    (confirmed)="decide($event)"
+    (dismissed)="decision.set(null)"
+  />
+}

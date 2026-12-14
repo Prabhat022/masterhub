@@ -1,0 +1,94 @@
+@let e = entity();
+<div class="page-header">
+  <div>
+    <h1>{{ e.plural }}</h1>
+    <p class="muted">
+      @if (total() !== null) {
+        {{ total() | number }} {{ total() === 1 ? 'record' : 'records' }}
+      } @else {
+        Loading…
+      }
+    </p>
+  </div>
+  @if (canCreate()) {
+    <div class="header-actions">
+      <a class="btn btn-ghost" [routerLink]="['/', e.path, 'import']">Import from Excel</a>
+      <a class="btn btn-primary" [routerLink]="['/', e.path, 'new']">+ New {{ e.label.toLowerCase() }}</a>
+    </div>
+  }
+</div>
+
+<div class="toolbar">
+  <input
+    class="input search"
+    type="search"
+    [placeholder]="searchPlaceholder()"
+    [value]="search()"
+    (input)="onSearchInput($event)"
+    aria-label="Search"
+  />
+  <div class="chips" role="group" aria-label="Filter by status">
+    <button type="button" class="chip" [class.active]="status() === ''" (click)="setStatus('')">All</button>
+    @for (s of statuses; track s) {
+      <button type="button" class="chip" [class.active]="status() === s" (click)="setStatus(s)">
+        {{ statusLabels[s] }}
+      </button>
+    }
+  </div>
+  <span class="spacer"></span>
+  <div class="columns-anchor">
+    <button type="button" class="btn btn-ghost" (click)="columnsOpen.set(!columnsOpen())" [attr.aria-expanded]="columnsOpen()">
+      Columns
+    </button>
+    @if (columnsOpen()) {
+      <div class="menu columns-menu">
+        @for (col of toggleableColumns(); track col.colId) {
+          <label class="menu-check">
+            <input
+              type="checkbox"
+              [checked]="!hidden().has(col.colId)"
+              (change)="toggleColumn(col.colId, $any($event.target).checked)"
+            />
+            {{ col.headerName }}
+          </label>
+        }
+      </div>
+    }
+  </div>
+  <button type="button" class="btn btn-ghost" (click)="refresh()">Refresh</button>
+  <button
+    type="button"
+    class="btn btn-ghost"
+    [disabled]="exports.busy() || total() === 0"
+    [attr.aria-busy]="exports.busy()"
+    title="Download every row that matches the current search, filters and sort as .xlsx"
+    (click)="startExport()"
+  >
+    @if (exports.busy()) {
+      <span class="spinner" aria-hidden="true"></span>
+      {{ exports.progressText() }}
+    } @else {
+      Export
+    }
+  </button>
+</div>
+
+@if (error(); as message) {
+  <div class="banner banner-danger" role="alert">{{ message }}</div>
+} @else if (total() === 0) {
+  <div class="banner banner-info">
+    No {{ e.plural.toLowerCase() }} match these filters.
+    @if (canCreate() && !search() && !status()) {
+      Create the first one with “New {{ e.label.toLowerCase() }}”.
+    }
+  </div>
+}
+
+<ag-grid-angular
+  class="grid"
+  [theme]="theme"
+  [columnDefs]="columnDefs()"
+  [gridOptions]="gridOptions"
+  (gridReady)="onGridReady($event)"
+  (rowClicked)="open($event)"
+/>

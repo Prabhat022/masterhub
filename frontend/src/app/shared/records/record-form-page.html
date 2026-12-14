@@ -1,0 +1,163 @@
+@let e = entity();
+@let rec = record();
+<a class="back-link" [routerLink]="['/', e.path]">← All {{ e.plural.toLowerCase() }}</a>
+
+<div class="page-header">
+  <div>
+    <h1>
+      @if (isNew()) {
+        New {{ e.label.toLowerCase() }}
+      } @else if (rec) {
+        {{ e.label }} {{ code(rec) }}
+      } @else {
+        {{ e.label }}
+      }
+    </h1>
+    @if (rec) {
+      <p class="muted">
+        {{ name(rec) }} · version {{ rec.version }} · created by {{ rec.createdByName }} ·
+        updated {{ rec.updatedAt | date: 'medium' }}
+      </p>
+    } @else if (isNew()) {
+      <p class="muted">It starts as a draft. Submit it when it is ready for review.</p>
+    }
+  </div>
+  @if (rec) {
+    <app-status-badge [status]="rec.status" />
+  }
+</div>
+
+@if (conflict()) {
+  <div class="banner banner-warn" role="alert">
+    Someone else saved this {{ e.label.toLowerCase() }} while you were editing, so your changes were not saved.
+    <button type="button" class="link-btn" (click)="reload()">Load the latest version</button>
+  </div>
+}
+@if (error(); as message) {
+  <div class="banner banner-danger" role="alert">{{ message }}</div>
+}
+@if (rec) {
+  @switch (rec.status) {
+    @case ('SUBMITTED') {
+      <div class="banner banner-info">
+        Waiting for a reviewer. It can't be edited until it is approved or rejected.
+        @if (isReviewer()) {
+          <a routerLink="/approvals" class="link-btn">Review it in Approvals</a>
+        }
+      </div>
+    }
+    @case ('REJECTED') {
+      @if (rejection(); as r) {
+        <div class="banner banner-danger">
+          <strong>Rejected by {{ r.by }}:</strong> “{{ r.comment }}”
+          @if (isAnalyst()) { Fix it, save, and submit again. }
+        </div>
+      }
+    }
+    @case ('APPROVED') {
+      @if (isAnalyst()) {
+        <div class="banner banner-success">Approved. Saving a change sends it back to draft for another review.</div>
+      }
+    }
+  }
+  @if (!isAnalyst()) {
+    <p class="muted small">You are viewing this as {{ isReviewer() ? 'a reviewer' : 'an admin' }}. Only analysts can edit.</p>
+  }
+}
+
+@if (loading() && !rec) {
+  <div class="card"><p class="muted">Loading…</p></div>
+} @else if (form(); as form) {
+  @if (isNew() || rec) {
+    <div class="detail-layout">
+      <form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
+        <div class="form-grid">
+          @for (f of e.fields; track f.name) {
+            <div class="field" [class.has-error]="showError(form, f)">
+              <label [for]="'f-' + f.name">
+                {{ f.label }}
+                @if (f.required) {
+                  <span class="req" aria-hidden="true">*</span>
+                }
+              </label>
+              @switch (f.kind) {
+                @case ('select') {
+                  <select [id]="'f-' + f.name" class="input" [formControlName]="f.name">
+                    <option [ngValue]="null" disabled>Choose…</option>
+                    @for (o of f.options ?? []; track o) {
+                      <option [ngValue]="o">{{ o }}</option>
+                    }
+                  </select>
+                }
+                @case ('number') {
+                  <input
+                    [id]="'f-' + f.name"
+                    class="input"
+                    type="number"
+                    inputmode="decimal"
+                    [formControlName]="f.name"
+                    [attr.step]="stepOf(f)"
+                    [attr.min]="f.min ?? null"
+                  />
+                }
+                @default {
+                  <input
+                    [id]="'f-' + f.name"
+                    class="input"
+                    [class.uppercase]="f.uppercase"
+                    [type]="f.kind === 'email' ? 'email' : 'text'"
+                    [formControlName]="f.name"
+                    [placeholder]="f.placeholder ?? ''"
+                    [attr.maxlength]="f.maxLength ?? null"
+                  />
+                }
+              }
+              @if (showError(form, f)) {
+                <div class="field-error">{{ errorFor(form, f) }}</div>
+              } @else if (f.immutable && !isNew()) {
+                <div class="field-hint">Can't be changed after the record is created.</div>
+              } @else if (f.hint) {
+                <div class="field-hint">{{ f.hint }}</div>
+              }
+            </div>
+          }
+        </div>
+
+        @if (canEdit()) {
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" [disabled]="saving() || (!isNew() && form.pristine)">
+              {{ saving() ? 'Saving…' : isNew() ? 'Create draft' : 'Save changes' }}
+            </button>
+            @if (!isNew() && form.dirty) {
+              <button type="button" class="btn btn-ghost" (click)="discard()">Discard changes</button>
+            }
+            <span class="spacer"></span>
+            @if (canSubmit()) {
+              <button
+                type="button"
+                class="btn btn-success"
+                [disabled]="form.dirty || saving()"
+                [title]="form.dirty ? 'Save your changes first' : 'Send to reviewers'"
+                (click)="submitForApproval()"
+              >
+                Submit for approval
+              </button>
+            }
+          </div>
+        }
+      </form>
+
+      @if (rec) {
+        <section class="card">
+          <h2 class="card-title">History</h2>
+          <app-audit-timeline
+            [entity]="e"
+            [recordId]="rec.id"
+            [reloadKey]="auditKey()"
+            (loaded)="onAuditLoaded($event)"
+          />
+        </section>
+      }
+    </div>
+  }
+}

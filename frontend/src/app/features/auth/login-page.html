@@ -1,0 +1,60 @@
+<div class="login">
+  <section class="login-hero">
+    <div class="brand brand-light">
+      <span class="brand-mark" aria-hidden="true">M</span>
+      <span>MasterHub</span>
+    </div>
+    <h1>Master data, reviewed before it goes live.</h1>
+    <ul class="hero-points">
+      <li>Products and vendors move through Draft → Submitted → Approved.</li>
+      <li>Every change is recorded with who, when, and what changed.</li>
+      <li>Reviewers are notified the moment something needs them.</li>
+    </ul>
+    <p class="hero-note">A portfolio project. Every record and account here is fake.</p>
+  </section>
+
+  <section class="login-panel">
+    <form class="login-card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <h2>Sign in</h2>
+
+      @if (expired()) {
+        <div class="banner banner-warn">Your session expired. Please sign in again.</div>
+      }
+      @if (error(); as message) {
+        <div class="banner banner-danger" role="alert">{{ message }}</div>
+      }
+
+      <div class="field" [class.has-error]="form.controls.email.touched && form.controls.email.invalid">
+        <label for="email">Email</label>
+        <input id="email" class="input" type="email" formControlName="email" autocomplete="username" />
+        @if (form.controls.email.touched && form.controls.email.invalid) {
+          <div class="field-error">Enter a valid email.</div>
+        }
+      </div>
+
+      <div class="field" [class.has-error]="form.controls.password.touched && form.controls.password.invalid">
+        <label for="password">Password</label>
+        <input id="password" class="input" type="password" formControlName="password" autocomplete="current-password" />
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <div class="field-error">Enter your password.</div>
+        }
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block" [disabled]="busy()">
+        {{ busy() ? 'Signing in…' : 'Sign in' }}
+      </button>
+
+      @if (demoAccounts.length > 0) {
+        <div class="demo">
+          <p class="muted small">Or try a demo account:</p>
+          @for (account of demoAccounts; track account.email) {
+            <button type="button" class="demo-account" [disabled]="busy()" (click)="useDemo(account)">
+              <strong>{{ account.role }}</strong>
+              <span class="muted small">{{ account.can }}</span>
+            </button>
+          }
+        </div>
+      }
+    </form>
+  </section>
+</div>

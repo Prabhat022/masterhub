@@ -1,0 +1,123 @@
+@let e = entity();
+<a class="back-link" [routerLink]="['/', e.path]">← All {{ e.plural.toLowerCase() }}</a>
+<div class="page-header">
+  <div>
+    <h1>Import {{ e.plural.toLowerCase() }}</h1>
+    <p class="muted">Add many {{ e.plural.toLowerCase() }} at once from Excel. Every row becomes a new draft.</p>
+  </div>
+</div>
+
+<div class="card import-card">
+  <ol class="steps">
+    <li>
+      <strong>Get the template.</strong>
+      Row 1 holds the column headers; a second sheet explains each column.
+      <button type="button" class="link-btn" (click)="downloadTemplate()">Download template</button>
+    </li>
+    <li>
+      <strong>Fill one row per {{ e.label.toLowerCase() }}.</strong>
+      Column order does not matter and extra columns are ignored, so an export file works too. Up to 5,000 rows.
+    </li>
+    <li>
+      <strong>Choose the file.</strong>
+      It is checked first; nothing is saved until every row is valid.
+    </li>
+  </ol>
+
+  <div class="file-row">
+    <label class="btn btn-ghost file-pick">
+      Choose .xlsx file
+      <input
+        class="visually-hidden"
+        type="file"
+        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        (change)="onFile($event)"
+      />
+    </label>
+    @if (file(); as f) {
+      <span><strong>{{ f.name }}</strong><span class="muted">&nbsp;· {{ fileSize() }}</span></span>
+    } @else {
+      <span class="muted">No file chosen</span>
+    }
+    <span class="spacer"></span>
+    @if (file() && !checking()) {
+      <button type="button" class="btn btn-ghost" (click)="check()">Check again</button>
+    }
+  </div>
+</div>
+
+@if (checking()) {
+  <div class="banner banner-info">Checking every row…</div>
+}
+
+@if (error(); as message) {
+  <div class="banner banner-danger" role="alert">{{ message }}</div>
+}
+
+@if (report(); as r) {
+  <div class="card">
+    <div class="stats">
+      <div class="stat">
+        <span class="stat-value">{{ r.totalRows | number }}</span>
+        <span class="muted">rows in the file</span>
+      </div>
+      <div class="stat stat-success">
+        <span class="stat-value">{{ r.readyRows | number }}</span>
+        <span class="muted">ready</span>
+      </div>
+      <div class="stat" [class.stat-danger]="r.errorRows > 0">
+        <span class="stat-value">{{ r.errorRows | number }}</span>
+        <span class="muted">{{ r.errorRows === 1 ? 'row needs' : 'rows need' }} fixing</span>
+      </div>
+    </div>
+
+    @if (canImport()) {
+      <div class="banner banner-success">Every row is valid.</div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-success" [disabled]="importing()" (click)="runImport()">
+          @if (importing()) {
+            Importing…
+          } @else {
+            Import {{ r.readyRows | number }} {{ (r.readyRows === 1 ? e.label : e.plural).toLowerCase() }} as drafts
+          }
+        </button>
+        <a class="btn btn-ghost" [routerLink]="['/', e.path]">Cancel</a>
+      </div>
+    } @else if (r.errorRows > 0) {
+      <div class="banner banner-warn">
+        Fix these rows in Excel, save, and choose the file again. Nothing has been imported.
+      </div>
+      <div class="table-card issues">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Row</th>
+              <th>Column</th>
+              <th>Value</th>
+              <th>Problem</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (issue of r.errors; track $index) {
+              <tr>
+                <td class="nowrap">{{ issue.row }}</td>
+                <td class="nowrap">{{ issue.column }}</td>
+                <td class="issue-value">
+                  @if (issue.value === null || issue.value === '') {
+                    <span class="muted">empty</span>
+                  } @else {
+                    <code>{{ issue.value }}</code>
+                  }
+                </td>
+                <td>{{ issue.message }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (r.moreErrors > 0) {
+        <p class="muted small">…and {{ r.moreErrors | number }} more problems. Fix these first and check again.</p>
+      }
+    }
+  </div>
+}
