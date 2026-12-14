@@ -1,5 +1,7 @@
 # MasterHub
 
+[![CI](https://github.com/Prabhat022/masterhub/actions/workflows/ci.yml/badge.svg)](https://github.com/Prabhat022/masterhub/actions/workflows/ci.yml)
+
 A mini master-data platform for Products and Vendors, with a Draft → Submitted → Approved / Rejected approval workflow, a full audit trail, Excel import and large streamed exports. **All data is fake.**
 
 > Screenshot / GIF: _add in Phase 6 (sign in as each demo user, create → submit → reject → fix → approve)._
