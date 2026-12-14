@@ -1,0 +1,13 @@
+#!/bin/sh
+# Runs the same checks as CI (lint, unit tests with coverage floors, build) before every push,
+# so a broken build is caught on your machine instead of in CI.
+#
+# Turn it on once, after cloning:
+#   git config core.hooksPath .githooks
+# (on macOS/Linux also: chmod +x .githooks/pre-push)
+
+echo "pre-push: running npm run check (lint, tests, build)..."
+if ! npm run check; then
+  echo "pre-push: checks failed, push cancelled. Fix them and push again."
+  exit 1
+fi
