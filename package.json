@@ -1,0 +1,13 @@
+{
+  "name": "masterhub",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MasterHub: master data with an approval workflow. Runs the checks of all three packages.",
+  "scripts": {
+    "install:all": "npm --prefix backend install && npm --prefix frontend install && npm --prefix e2e install",
+    "check": "npm run check:backend && npm run check:frontend",
+    "check:backend": "npm --prefix backend run lint && npm --prefix backend run test:cov",
+    "check:frontend": "npm --prefix frontend run lint && npm --prefix frontend run test:ci && npm --prefix frontend run build",
+    "e2e": "npm --prefix e2e test"
+  }
+}

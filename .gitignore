@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+.angular/
+.env
+*.log
+exports/
+.DS_Store
+.vscode/
+.idea/
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
